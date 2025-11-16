@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Temperatura Remoto</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .temperature-card {
+            text-align: center;
+        }
+
+        .temp-value {
+            font-size: 4em;
+            font-weight: bold;
+            color: #0078d7;
+            margin: 20px 0;
+        }
+
+        .temp-label {
+            font-size: 1.2em;
+            color: #666;
+        }
+
+        .status-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .status-item:last-child {
+            border-bottom: none;
+        }
+
+        .status-label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .status-value {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .status-on {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .status-off {
+            background: #f44336;
+            color: white;
+        }
+
+        .status-auto {
+            background: #2196F3;
+            color: white;
+        }
+
+        .status-manual {
+            background: #FF9800;
+            color: white;
+        }
+
+        .control-panel {
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .btn-primary {
+            background: #0078d7;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #005a9e;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+
+        .btn-warning {
+            background: #FF9800;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #e68900;
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .config-panel {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .config-input {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .config-input:focus {
+            outline: none;
+            border-color: #0078d7;
+        }
+
+        .timestamp {
+            text-align: center;
+            color: white;
+            margin-top: 20px;
+            font-style: italic;
+        }
+
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .connected {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .disconnected {
+            background: #f44336;
+            color: white;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+        }
+
+        .pulse {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌡 Monitor de Temperatura Remoto</h1>
+            <p>Monitorea y controla tu sistema desde cualquier lugar del mundo</p>
+        </div>
+
+        <div id="loading" class="loading">
+            <h2 class="pulse">Conectando con el sistema...</h2>
+        </div>
+
+        <div id="dashboard" style="display: none;">
+            <div class="connection-status" id="connectionStatus"></div>
+
+            <div class="dashboard">
+                <div class="card temperature-card">
+                    <h2>Temperatura Actual</h2>
+                    <div class="temp-value" id="temperature">--°C</div>
+                    <div class="temp-label">En tiempo real</div>
+                </div>
+
+                <div class="card status-card">
+                    <h2>Estado del Sistema</h2>
+                    <div class="status-item">
+                        <span class="status-label">Ventilador:</span>
+                        <span class="status-value" id="fanStatus">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">Modo de Operación:</span>
+                        <span class="status-value" id="modeStatus">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">Umbral Actual:</span>
+                        <span class="status-value" id="thresholdStatus">--°C</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card control-panel">
+                <h2>Control Remoto</h2>
+                <div class="control-group">
+                    <button class="btn btn-primary" onclick="toggleMode()" id="modeButton">Modo Manual</button>
+                    <button class="btn btn-success" onclick="toggleFan()" id="fanButton" disabled>Encender Ventilador</button>
+                </div>
+                <div class="config-panel">
+                    <input type="number" class="config-input" id="thresholdInput" placeholder="Umbral de temperatura" min="10" max="40">
+                    <button class="btn btn-warning" onclick="updateThreshold()">Actualizar Umbral</button>
+                </div>
+            </div>
+
+            <div class="timestamp">
+                Última actualización: <span id="lastUpdate">--</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 🔥 CONFIGURACIÓN FIREBASE - REEMPLAZA CON TUS DATOS REALES
+        const firebaseConfig = {
+            apiKey: "TU_API_KEY",
+            authDomain: "proyecto-de-temperatura-f5d11.firebaseapp.com",
+            databaseURL: "https://proyecto-de-temperatura-f5d11-default-rtdb.firebaseio.com",
+            projectId: "proyecto-de-temperatura-f5d11",
+            storageBucket: "proyecto-de-temperatura-f5d11.appspot.com",
+            messagingSenderId: "TU_SENDER_ID",
+            appId: "TU_APP_ID"
+        };
+
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // Referencias a los datos
+        const estadoRef = database.ref('estado');
+        const configRef = database.ref('config');
+        const comandosRef = database.ref('comandos');
+
+        // Estado actual del sistema
+        let currentData = null;
+        let currentConfig = null;
+        let isConnected = false;
+
+        // Elementos del DOM
+        const loadingElement = document.getElementById('loading');
+        const dashboardElement = document.getElementById('dashboard');
+        const connectionStatusElement = document.getElementById('connectionStatus');
+
+        // Inicializar la aplicación
+        function initApp() {
+            // Escuchar cambios en el estado del sistema
+            estadoRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    currentData = data;
+                    updateDisplay();
+                    showDashboard();
+                    updateConnectionStatus(true);
+                }
+            });
+
+            // Escuchar cambios en la configuración
+            configRef.on('value', (snapshot) => {
+                const config = snapshot.val();
+                if (config) {
+                    currentConfig = config;
+                    updateConfigDisplay();
+                }
+            });
+
+            // Manejar errores de conexión
+            estadoRef.on('value', (snapshot) => {
+                if (!snapshot.exists()) {
+                    updateConnectionStatus(false);
+                }
+            }, (error) => {
+                updateConnectionStatus(false);
+            });
+        }
+
+        function updateDisplay() {
+            if (!currentData) return;
+
+            // Actualizar temperatura
+            document.getElementById('temperature').textContent = currentData.temperatura + '°C';
+            
+            // Actualizar estado del ventilador
+            const fanStatus = document.getElementById('fanStatus');
+            fanStatus.textContent = currentData.ventilador ? 'ENCENDIDO' : 'APAGADO';
+            fanStatus.className = 'status-value ' + (currentData.ventilador ? 'status-on' : 'status-off');
+            
+            // Actualizar modo
+            const modeStatus = document.getElementById('modeStatus');
+            modeStatus.textContent = currentData.modo;
+            modeStatus.className = 'status-value ' + (currentData.modo === 'MANUAL' ? 'status-manual' : 'status-auto');
+            
+            // Actualizar timestamp
+            const date = new Date(currentData.timestamp * 1000);
+            document.getElementById('lastUpdate').textContent = date.toLocaleString();
+            
+            updateButtons();
+        }
+
+        function updateConfigDisplay() {
+            if (!currentConfig) return;
+
+            // Actualizar umbral en la interfaz
+            document.getElementById('thresholdInput').value = currentConfig.umbral_temperatura || 28;
+            document.getElementById('thresholdStatus').textContent = (currentConfig.umbral_temperatura || 28) + '°C';
+        }
+
+        function updateButtons() {
+            if (!currentData || !currentConfig) return;
+
+            const modeButton = document.getElementById('modeButton');
+            const fanButton = document.getElementById('fanButton');
+            
+            const isManualMode = currentConfig.ventilador_manual;
+            
+            modeButton.textContent = isManualMode ? 'Cambiar a Automático' : 'Cambiar a Manual';
+            modeButton.className = isManualMode ? 'btn btn-warning' : 'btn btn-primary';
+            
+            fanButton.disabled = !isManualMode;
+            fanButton.textContent = currentData.ventilador ? 'Apagar Ventilador' : 'Encender Ventilador';
+            fanButton.className = currentData.ventilador ? 'btn btn-warning' : 'btn btn-success';
+        }
+
+        function updateConnectionStatus(connected) {
+            isConnected = connected;
+            connectionStatusElement.textContent = connected ? '✅ Conectado' : '❌ Desconectado';
+            connectionStatusElement.className = 'connection-status ' + (connected ? 'connected' : 'disconnected');
+        }
+
+        function showDashboard() {
+            loadingElement.style.display = 'none';
+            dashboardElement.style.display = 'block';
+        }
+
+        // Funciones de control
+        function toggleMode() {
+            if (!isConnected) {
+                alert('Sistema desconectado. No se puede cambiar el modo.');
+                return;
+            }
+
+            const newMode = !currentConfig.ventilador_manual;
+            configRef.update({
+                ventilador_manual: newMode
+            }).then(() => {
+                console.log('Modo actualizado:', newMode ? 'MANUAL' : 'AUTOMÁTICO');
+            }).catch((error) => {
+                console.error('Error actualizando modo:', error);
+                alert('Error al cambiar el modo');
+            });
+        }
+
+        function toggleFan() {
+            if (!isConnected || !currentConfig.ventilador_manual) {
+                alert('El sistema debe estar en modo manual para controlar el ventilador.');
+                return;
+            }
+
+            const newFanState = !currentData.ventilador;
+            comandosRef.set({
+                ventilador: newFanState,
+                timestamp: Date.now() / 1000
+            }).then(() => {
+                console.log('Comando enviado:', newFanState ? 'ENCENDER' : 'APAGAR');
+            }).catch((error) => {
+                console.error('Error enviando comando:', error);
+                alert('Error al controlar el ventilador');
+            });
+        }
+
+        function updateThreshold() {
+            if (!isConnected) {
+                alert('Sistema desconectado. No se puede actualizar el umbral.');
+                return;
+            }
+
+            const threshold = parseInt(document.getElementById('thresholdInput').value);
+            if (threshold && threshold >= 10 && threshold <= 40) {
+                configRef.update({
+                    umbral_temperatura: threshold
+                }).then(() => {
+                    console.log('Umbral actualizado:', threshold);
+                    alert('Umbral actualizado a ' + threshold + '°C');
+                }).catch((error) => {
+                    console.error('Error actualizando umbral:', error);
+                    alert('Error al actualizar el umbral');
+                });
+            } else {
+                alert('Por favor ingresa un valor válido entre 10°C y 40°C');
+            }
+        }
+
+        // Inicializar la aplicación cuando se carga la página
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
